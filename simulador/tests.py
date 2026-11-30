@@ -240,18 +240,32 @@ class PrediccionTests(BaseConModelos):
         self.assertEqual(todas["entrada"]["completitud"]["ingresadas"], len(cat.VARIABLES))
         self.assertEqual(todas["entrada"]["completitud"]["porcentaje"], 100.0)
 
-    def test_lectura_actual_extrema_eleva_el_semaforo(self):
+    def test_semaforo_y_recomendaciones_salen_del_pronostico(self):
+        """Jurado: el nivel debe ser el del pronóstico, no el de la lectura de hoy."""
         d = self.predecir([{"variable": "pm2_5", "valor": 80}]).json()
-        self.assertEqual(d["alerta"]["nivel"], "alto")
-        self.assertEqual(d["alerta"]["fuente"], "lectura_actual")
-        self.assertTrue(d["avisos"])
+        peor = max(d["predicciones"].values(), key=lambda p: p["orden"])
+        self.assertEqual(d["alerta"]["nivel"], peor["nivel"])
+        self.assertEqual(d["alerta"]["fuente"], "pronostico")
+        self.assertEqual(d["recomendaciones"], ServicioML._recomendaciones(peor["nivel"]))
+        # La lectura de hoy (80 → Contaminado) se informa aparte, sin cambiar el nivel de mañana
+        self.assertEqual(d["alerta"]["orden_hoy"], nivel_ica("pm2_5", 80)["orden"])
+        self.assertTrue(any("poco confiable" in a for a in d["avisos"]))
+
+    def test_decimales_no_saltan_de_nivel(self):
+        """Jurado: 19,0 y 19,3 deben quedar en la misma categoría (Aceptable)."""
+        self.assertEqual(nivel_ica("pm2_5", 19.0)["id"], nivel_ica("pm2_5", 19.3)["id"])
+        self.assertEqual(nivel_ica("pm2_5", 19.3)["categoria_ica"], "Aceptable")
+
+    def test_fecha_real_del_pronostico(self):
+        d = self.predecir([{"variable": "pm2_5", "valor": 20}]).json()
+        self.assertRegex(d["fecha_pronostico"], r"^\d{4}-\d{2}-\d{2}$")
 
     def test_acepta_valores_superiores_al_maximo_historico(self):
         r = self.predecir([{"variable": "pm10", "valor": 9000}])
         self.assertEqual(r.status_code, 200, r.json())
         datos = r.json()
         self.assertEqual(datos["entrada"]["ingresadas"][0]["valor"], 9000)
-        self.assertTrue(any("menos confiable" in aviso for aviso in datos["avisos"]))
+        self.assertTrue(any("poco confiable" in aviso for aviso in datos["avisos"]))
         cero = self.predecir([{"variable": "pm10", "valor": 0}])
         self.assertEqual(cero.status_code, 200, cero.json())
 
@@ -262,7 +276,7 @@ class PrediccionTests(BaseConModelos):
         self.assertTrue(datos["ok"])
         self.assertEqual(datos["entrada"]["ingresadas"][0]["valor"], 150)
         self.assertTrue(any(
-            "fuera del rango de entrenamiento" in aviso.lower()
+            "Fuera del rango de entrenamiento" in aviso
             for aviso in datos["avisos"]
         ))
 

@@ -185,7 +185,7 @@
             ${k.sesgo < 0 ? "corto" : "alto"} en ${num(Math.abs(k.sesgo))} µg/m³ en promedio. ${
               k.mae >= k.mae_persistencia
                 ? `En estos días el modelo no es mejor que repetir el dato de ayer (error de ${num(k.mae_persistencia)} µg/m³): es la principal limitación del pronóstico.`
-                : `Repetir el dato de ayer se equivoca ${num(k.mae_persistencia)} µg/m³, así que el modelo mejora algo, pero no alcanza toda la magnitud de los picos.`}${pocos}</p>        </div>
+                : `Repetir el dato de ayer se equivoca ${num(k.mae_persistencia)} µg/m³, así que el modelo mejora algo, pero no alcanza toda la magnitud de los picos.`}${pocos}</p>            <p>Acertó <b>${k.detectados} de ${k.dias}</b> días críticos y dio <b>${k.falsas_alarmas}</b> falsas alarmas.</p>      </div>
       </section>`;
   }
 
