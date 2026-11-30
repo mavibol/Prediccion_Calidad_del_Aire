@@ -414,9 +414,8 @@ class ServicioML:
             if x > self.stats[v]["max"] and cat.VARIABLES[v]["etiqueta"] not in fuera:
                 fuera.append(cat.VARIABLES[v]["etiqueta"])
         if fuera:
-            avisos.append("Valores por encima del máximo histórico: "
-                          + ", ".join(fuera)
-                          + ". La predicción puede ser menos confiable fuera del rango de entrenamiento.")
+            avisos.append("Fuera del rango de entrenamiento: escribiste un valor más alto que "
+                "cualquiera registrado en Medellín, así que el resultado puede ser poco confiable.")
 
         
         # Valor de cada variable de clima de mañana que se muestra en la explicación
@@ -442,6 +441,7 @@ class ServicioML:
         alerta = self._alerta(predicciones, actual)
         return {
             "ok": True,
+            "fecha_pronostico": fecha_manana.isoformat(),
             "clima": self._clima_publico(clima),
             "entrada": {
                 "ingresadas": [{"variable": v, "etiqueta": cat.VARIABLES[v]["etiqueta"],
@@ -538,27 +538,19 @@ class ServicioML:
         }
 
     def _alerta(self, predicciones: dict, actual: dict) -> dict:
-        """Semáforo = el peor entre (a) el pronóstico y (b) tus lecturas actuales de PM.
+        """Semáforo de MAÑANA: el peor nivel ICA entre el pronóstico de PM2.5 y el de PM10.
 
-        (b) es una salvaguarda: si ingresas PM2.5 = 80 µg/m³, el aire YA es dañino
-        aunque el modelo (que no extrapola) pronostique menos.
+        El título, el color y las recomendaciones salen de este mismo nivel. El nivel de la
+        lectura de hoy se devuelve aparte (orden_hoy) solo para avisar, sin cambiar el semáforo.
         """
-        candidatos = []
-        for k, p in predicciones.items():
-            candidatos.append((cat.NIVELES[[n["id"] for n in cat.NIVELES].index(p["nivel"])],
-                               "pronostico", k, p["valor"]))
-        for k in ("pm2_5", "pm10"):
-            if k in actual:
-                candidatos.append((nivel_ica(k, actual[k]), "lectura_actual", k, actual[k]))
-        nivel, fuente, cont, valor = max(candidatos, key=lambda c: (c[0]["orden"], c[1] == "pronostico"))
+        orden_de = {n["id"]: n for n in cat.NIVELES}
+        cont, p = max(predicciones.items(), key=lambda kv: kv[1]["orden"])
+        nivel, fuente, valor = orden_de[p["nivel"]], "pronostico", p["valor"]
+        # Nivel de la lectura de hoy de PM (solo informativo: no cambia el semáforo de mañana)
+        hoy = [nivel_ica(k, actual[k])["orden"] for k in ("pm2_5", "pm10") if k in actual]
         etq = cat.OBJETIVOS[cont]["etiqueta"]
-        if fuente == "pronostico":
-            motivo = (f"Determinado por el pronóstico de {etq} ({fmt(valor)} µg/m³), "
-                      f"categoría ICA «{nivel['categoria_ica']}».")
-        else:
-            motivo = (f"Determinado por tu lectura actual de {etq} ({fmt(valor)} µg/m³), "
-                      f"categoría ICA «{nivel['categoria_ica']}»; el pronóstico es menor, "
-                      "pero el aire de ahora ya merece esta precaución.")
+        motivo = (f"Determinado por el pronóstico de {etq} ({fmt(valor)} µg/m³), "
+                  f"categoría ICA «{nivel['categoria_ica']}».")
         criticos = [cat.OBJETIVOS[k]["etiqueta"] for k, p in predicciones.items()
                     if p["valor"] > self.p90[k]]
         return {
@@ -566,6 +558,7 @@ class ServicioML:
             "categoria_ica": nivel["categoria_ica"], "color": nivel["color"],
             "tinta": nivel["tinta"], "icono": nivel["icono"], "resumen": nivel["resumen"],
             "fuente": fuente, "contaminante": cont, "motivo": motivo,
+            "orden_hoy": max(hoy) if hoy else None,
             **{k: cat.NIVELES_SENCILLO[nivel["id"]][k] for k in ("cara", "titulo", "frase")},
             "dia_critico_local": bool(criticos),
             "dia_critico_texto": (

@@ -142,7 +142,7 @@
             <p>Agrega datos para ver la recomendación.</p></div>
         </article>`;
       }
-      const estadoRecomendacion = accion.estados[r.estado];
+      const estadoRecomendacion = accion.estados[r.estado] && r.corto;
       if (!estadoRecomendacion) {
         mostrarAviso(`No reconocemos el estado de la recomendación de ${accion.titulo.toLowerCase()}.`);
         return `<article class="rec-card rec-card--pendiente">
@@ -154,7 +154,7 @@
         <div class="rec-card__visual rec-card__visual--${accion.ilustracion}"><span>${ILUSTRACIONES[accion.ilustracion]}</span></div>
         <div class="rec-card__contenido"><h4>${titulo}</h4>
           <strong class="rec-card__estado">${estadoRecomendacion}</strong>
-          <p class="rec-card__accion">${accion.textos[r.estado]}</p></div>
+          <p class="rec-card__accion">${esc(r.texto)}</p></div>
       </article>`;
     }).join("");
   }
@@ -265,12 +265,15 @@
   }
 
   // Texto y color del estado de un valor (misma regla que el servidor)
-  function estadoDe(v, x) {
-    if (v.umbral_seguro != null && x > v.umbral_seguro) return ["Por encima de lo saludable", "var(--n3)"];
-    if (x > v.p90) return ["Más alto de lo normal", "var(--n1)"];
-    if (x < v.p10) return ["Más bajo de lo normal", "var(--n0)"];
-    return ["Normal en la ciudad", "var(--n0)"];
+  // Una sola regla para el panel de datos y las tarjetas de factores
+  function clasificar(ref, x) {
+    if (ref.umbral_seguro != null && x > ref.umbral_seguro)
+      return { texto: "Por encima de lo saludable", frase: "está por encima de lo saludable", color: "var(--n3)", clase: "factor__salud--cuidado" };
+    if (x > ref.p90) return { texto: "Más alto de lo normal", frase: "está más alto de lo normal en Medellín", color: "var(--n1)", clase: "factor__salud--aceptable" };
+    if (x < ref.p10) return { texto: "Más bajo de lo normal", frase: "está más bajo de lo normal en Medellín", color: "var(--n0)", clase: "factor__salud--muy-bajo" };
+    return { texto: "Normal", frase: "está normal para Medellín", color: "var(--n0)", clase: "factor__salud--bueno" };
   }
+  function estadoDe(v, x) { const c = clasificar(v, x); return [c.texto, c.color]; }
   function agregarVariable(id, valor) {
     const v = PORID[id];
     if (!v || estado.filas.has(id)) return;
@@ -307,7 +310,7 @@
         </div>
         <small class="dato__error" id="dato-error-${id}" role="alert" hidden></small>
       </div>
-      <div class="dato__estado"><i></i><span class="dato__estado-texto"></span><span class="dato__fuera" role="status" aria-live="polite" hidden>Fuera del rango de entrenamiento</span></div>`;
+      <div class="dato__estado"><i></i><span class="dato__estado-texto"></span><span class="dato__fuera" role="status" aria-live="polite" hidden>Fuera del rango de entrenamiento: el resultado puede ser poco confiable</span></div>`;
 
     const num = $(".dato__num", li);
     num.id = `dato-${id}`;
@@ -420,7 +423,7 @@
     estado.escena.actualizar(null);
     pintarEscala(null);
     pintarRecomendaciones(null);
-    $("#alerta-local").hidden = true;
+    $("#fecha-pronostico").hidden = true;
     $("#clima-manana").hidden = true;
     $("#mini-estado").classList.remove("visible");
     mostrarAviso("");
@@ -542,8 +545,18 @@
     // 5.2 Barra de cinco estados con el nivel pronosticado destacado
     pintarEscala(a.orden);
 
-    $("#alerta-local").hidden = !a.dia_critico_local;
-    $("#alerta-local").innerHTML = `${icono("triangleAlert", "icon")} Mañana el aire estaría más sucio que en 9 de cada 10 días de la ciudad.`;
+    const [an, me, di] = d.fecha_pronostico.split("-").map(Number);
+    const fecha = new Date(an, me - 1, di).toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" });
+    $("#fecha-pronostico").textContent = `Pronóstico para el ${fecha}`;
+    $("#fecha-pronostico").hidden = false;
+    const aviso = ver.querySelector("#aviso-corto") || Object.assign(document.createElement("p"), { id: "aviso-corto", className: "aviso-corto" });
+    ver.querySelector(".veredicto__resumen").appendChild(aviso);
+    const lineas = [...(d.avisos || [])];
+    if (a.orden_hoy != null && a.orden_hoy > a.orden) {
+      lineas.unshift(`Ojo: hoy el aire ya está en nivel ${NIVELES[a.orden_hoy]}. Este resultado es para mañana.`);
+    }
+    aviso.innerHTML = lineas.map((t) => `${icono("triangleAlert", "icon")} ${esc(t)}`).join("<br>");
+    aviso.hidden = !lineas.length;
 
     // Clima de mañana usado por el modelo (escenario C)
     pintarClima(d.clima);
@@ -623,17 +636,17 @@
     const favorable = aportesValidos.reduce((total, aporte) => total + aporte, 0) < 0;
     const unidad = f.unidad === "adim." || f.unidad === "índice" ? "" : ` ${esc(f.unidad)}`;
     const decimalesValor = f.valor < 5 ? 2 : 1;
+    const c = clasificar(f, Number(f.valor));
     const salud = f.tipo === "clima"
       ? { etiqueta: "Clima de mañana", clase: "factor__salud--neutral" }
-      : estadoSalud(f.variable, f.valor);
+      : { etiqueta: c.texto, clase: c.clase };
     const explicacion = EXPLICACIONES_FACTORES[f.variable] || f.que_es;
     const idAyuda = `factor-ayuda-${f.variable}`;
-    const comparacion = Number(f.valor) > Number(f.normal)
-      ? "por encima"
-      : Number(f.valor) < Number(f.normal) ? "por debajo" : "cerca";
+    const clima = { "está más alto de lo normal en Medellín": "por encima de lo habitual",
+                    "está más bajo de lo normal en Medellín": "por debajo de lo habitual" };
     const descripcion = f.tipo === "clima"
-      ? `Para mañana, se espera ${f.nombre_comun.toLowerCase()} ${comparacion} de lo habitual.`
-      : `Hoy, el nivel de ${f.nombre_comun.toLowerCase()} está ${comparacion} de lo normal.`;
+      ? `Para mañana, se espera ${f.nombre_comun.toLowerCase()} ${clima[c.frase] || "como de costumbre"}.`
+      : `Hoy, el nivel de ${f.nombre_comun.toLowerCase()} ${c.frase}.`;
     return `<article class="factor ${favorable ? "factor--favorable" : "factor--desfavorable"} ${f.origen === "estimada" ? "factor--estimada" : ""}"
               aria-label="${esc(f.nombre_comun)} (${esc(f.etiqueta)}): ${fmt(f.valor, decimalesValor)}${unidad}, ${salud.etiqueta}.">
       <span class="factor__ico" aria-hidden="true">${icono(f.icono, "icon")}</span>
@@ -676,17 +689,25 @@
   function pintarSuma(d) {
     const s = { pm2_5: d.explicacion.pm2_5.simple, pm10: d.explicacion.pm10.simple };
     const aporte = (k, v) => (v === "calendario" ? Number(s[k].calendario) || 0 : Number(s[k].aportes?.[v]) || 0);
-    const filas = GRUPOS_SUMA.map((g) => ({
-      ...g,
-      valores: Object.fromEntries(["pm2_5", "pm10"].map((k) => [k, g.variables.reduce((t, v) => t + aporte(k, v), 0)])),
-    }));
+    // Redondeo a centésimas que hace que las filas sumen exactamente el total mostrado
+    const cuadrar = (vals, total) => {
+      const c = vals.map((x) => Math.round(x * 100));
+      let dif = Math.round(total * 100) - c.reduce((a, b) => a + b, 0);
+      vals.map((x, i) => [x * 100 - c[i], i]).sort((a, b) => (dif > 0 ? b[0] - a[0] : a[0] - b[0]))
+        .forEach(([, i]) => { if (dif) { c[i] += Math.sign(dif); dif -= Math.sign(dif); } });
+      return c.map((x) => x / 100);
+    };
+    const R = Object.fromEntries(["pm2_5", "pm10"].map((k) => [k, cuadrar(
+      [Number(s[k].base), ...GRUPOS_SUMA.map((g) => g.variables.reduce((t, v) => t + aporte(k, v), 0))], s[k].prediccion)]));
+    s.pm2_5.base = R.pm2_5[0]; s.pm10.base = R.pm10[0];
+    const filas = GRUPOS_SUMA.map((g, i) => ({ ...g, valores: { pm2_5: R.pm2_5[i + 1], pm10: R.pm10[i + 1] } }));
     const max = Math.max(0.1, ...filas.flatMap((f) => [Math.abs(f.valores.pm2_5), Math.abs(f.valores.pm10)]));
     const celda = (x) => {
-      const dir = Math.abs(x) < 0.05 ? "neutro" : x > 0 ? "sube" : "baja";
+      const dir = x === 0 ? "neutro" : x > 0 ? "sube" : "baja";
       const ancho = Math.min(50, Math.abs(x) / max * 50);
       return `<td class="suma__celda suma__celda--${dir}">
           <span class="suma__barra" aria-hidden="true"><i style="width:${ancho}%"></i></span>
-          <b>${dir === "neutro" ? "" : x > 0 ? "+" : "−"}${fmt(Math.abs(x), 1)}</b>
+          <b>${dir === "neutro" ? "" : x > 0 ? "+" : "−"}${fmt(Math.abs(x), 2)}</b>
         </td>`;
     };
     $("#xai-suma").innerHTML = `<table class="suma__tabla">
@@ -694,14 +715,15 @@
         <thead><tr><th scope="col">En µg/m³</th><th scope="col">PM₂.₅</th><th scope="col">PM₁₀</th></tr></thead>
         <tbody>
           <tr class="suma__base"><th scope="row">Día típico en Medellín<small>Punto de partida del modelo</small></th>
-            <td><b>${fmt(s.pm2_5.base, 1)}</b></td><td><b>${fmt(s.pm10.base, 1)}</b></td></tr>
+            <td><b>${fmt(s.pm2_5.base, 2)}</b></td><td><b>${fmt(s.pm10.base, 2)}</b></td></tr>
           ${filas.map((f) => `<tr><th scope="row">${esc(f.nombre)}<small>${esc(f.detalle)}</small></th>
             ${celda(f.valores.pm2_5)}${celda(f.valores.pm10)}</tr>`).join("")}
         </tbody>
         <tfoot><tr><th scope="row">Pronóstico de mañana</th>
-          <td><b>${fmt(s.pm2_5.prediccion, 1)}</b> <small>µg/m³</small></td>
-          <td><b>${fmt(s.pm10.prediccion, 1)}</b> <small>µg/m³</small></td></tr></tfoot>
-      </table>`;
+          <td><b>${fmt(s.pm2_5.prediccion, 2)}</b> <small>µg/m³</small></td>
+          <td><b>${fmt(s.pm10.prediccion, 2)}</b> <small>µg/m³</small></td></tr></tfoot>
+          </table>
+      <p class="suma__nota">Valores redondeados.</p>`;
   }
 
   const dialogoAyuda = $("#xai-dialogo");

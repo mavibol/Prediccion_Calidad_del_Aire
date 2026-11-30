@@ -88,7 +88,8 @@ def calcular(servicio) -> dict:
             "umbral": umbral, "dias": int(pico.sum()),
             "mae": float(np.mean(np.abs(pred[pico] - y[pico]))) if pico.any() else None,
             "mae_persistencia": float(np.mean(np.abs(pers[pico] - y[pico]))) if pico.any() else None,
-            "sesgo": float(np.mean(pred[pico] - y[pico])) if pico.any() else None,
+            "detectados": int((pico & (pred > umbral)).sum()),
+            "falsas_alarmas": int((~pico & (pred > umbral)).sum()),
         }
 
         # Importancia SHAP global: |SHAP| medio por variable, sumado por factor público
