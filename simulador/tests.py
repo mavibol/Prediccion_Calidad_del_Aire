@@ -6,6 +6,7 @@ No consultan Internet: usan el clima típico de cada mes (AIRE_METEO_EN_LINEA=Fa
     python manage.py test simulador
 """
 import json
+import math
 import shutil
 import tempfile
 from pathlib import Path
@@ -227,6 +228,20 @@ class PrediccionTests(BaseConModelos):
                 {f["variable"] for f in explicacion["favorables"] + explicacion["desfavorables"]},
             )
         self.assertTrue(all(len(r["corto"].split()) <= 6 for r in d["recomendaciones"]))
+
+    def test_tarjetas_de_factores_traen_su_valor(self):
+        """Factores del Aire muestra el valor de cada factor y lo compara con p10 y p90;
+        sin el campo «valor» la pantalla muestra «NaN»."""
+        d = self.predecir([{"variable": "pm2_5", "valor": 30},
+                           {"variable": "nitrogen_dioxide", "valor": 18}]).json()
+        for clave in ("pm2_5", "pm10"):
+            for f in d["explicacion"][clave]["simple"]["contribuciones"]:
+                for campo in ("valor", "p10", "p90"):
+                    self.assertIsInstance(f.get(campo), (int, float), f"{f['variable']}: falta {campo}")
+                    self.assertTrue(math.isfinite(f[campo]), f"{f['variable']}: {campo} no es un número")
+            pm25 = next(f for f in d["explicacion"][clave]["simple"]["contribuciones"]
+                        if f["variable"] == "pm2_5")
+            self.assertEqual(pm25["valor"], 30)
 
     def test_todas_las_variables_evitan_estimaciones(self):
         todas = self.predecir([{"variable": v, "valor": cat_v, "valor_previo": cat_v}

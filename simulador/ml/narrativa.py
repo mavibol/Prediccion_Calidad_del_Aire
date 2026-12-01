@@ -23,6 +23,8 @@ def explicacion_simple(contribs: list[dict], pred: float, stats: dict,
                 "nombre": f"{meta['etiqueta']} — {meta['nombre_largo']}",
                 "nombre_comun": s["nombre"], "icono": s["icono"],
                 "que_es": s["que_es"], "etiqueta": c["etiqueta"], "unidad": c["unidad"],
+                # La tarjeta muestra este valor y lo compara con p10, p90 y el umbral seguro
+                "valor": c["valor"],
                 "p10": stats[c["variable"]]["p10"], "p90": stats[c["variable"]]["p90"],
                 "umbral_seguro": meta.get("umbral_seguro"),
                 "origen": c["origen"],
