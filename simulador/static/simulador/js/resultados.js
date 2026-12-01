@@ -61,7 +61,7 @@
 
     $("#res-contenido").innerHTML = `
       <div class="res-kpis">
-        ${kpi("ruler", `± ${num(c.modelo.mae)}`, "µg/m³", "Error promedio por día",
+        ${kpi("ruler", `± ${num(c.modelo.mae)}`, "µg/m³", "Error promedio frente a CAMS",
               `MAE · RMSE ${num(c.modelo.rmse)} µg/m³`)}
         ${kpi("award", `${num(c.mejora, 0)} %`, "", "Mejor que repetir el dato de ayer",
               `Persistencia: error de ${num(c.persistencia.mae)} µg/m³`)}
@@ -181,7 +181,7 @@
         <span class="res-alerta__ico">${ico("triangleAlert")}</span>
         <div>
           <h2 class="res-panel__titulo">En los días más contaminados</h2>
-          <p>Hubo <b>${k.dias} días</b> con ${c.etiqueta} por encima de ${num(k.umbral)} µg/m³ (el 10 % más alto del entrenamiento). En ellos el error sube a <b>${num(k.mae)} µg/m³</b> y el pronóstico se queda
+          <p>Hubo <b>${k.dias} días</b> con ${c.etiqueta} por encima de ${num(k.umbral)} µg/m³ (el 10 % más alto del entrenamiento; no significa que se supere la norma). En ellos el error sube a <b>${num(k.mae)} µg/m³</b> y el pronóstico se queda
             ${k.sesgo < 0 ? "corto" : "alto"} en ${num(Math.abs(k.sesgo))} µg/m³ en promedio. ${
               k.mae >= k.mae_persistencia
                 ? `En estos días el modelo no es mejor que repetir el dato de ayer (error de ${num(k.mae_persistencia)} µg/m³): es la principal limitación del pronóstico.`
