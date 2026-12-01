@@ -170,6 +170,7 @@ button, input, select { font: inherit; color: inherit; }
 .ejemplos__chips { display: flex; flex-wrap: nowrap; gap: 8px; margin-top: 8px; }
 .ejemplos__chips .chip { display: inline-flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 6px; font-size: clamp(11px, 1vw, 14px); line-height: 1.2; text-align: center; }
 .ejemplos__chips .chip .icon { width: 16px; height: 16px; }
+.ejemplos__nota { display: block; margin-top: 6px; font-size: 12.5px; color: var(--tinta-3); }
 .ejemplos__chips [data-escenario="p10"] { color: #477d37; border-color: #e0eedb; background: #eaf5e6; }
 .ejemplos__chips [data-escenario="mediana"] { color: #315d91; border-color: #dce8f7; background: #eaf2fc; }
 .ejemplos__chips [data-escenario="p90"] { color: #99613c; border-color: #f3e2d4; background: #fff0e3; }

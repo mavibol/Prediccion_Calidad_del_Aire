@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>Aire Claro · Pronóstico de calidad del aire en Medellín</title>
-  <link rel="stylesheet" href="{% static 'simulador/css/styles.css' %}?v=25">
+  <link rel="stylesheet" href="{% static 'simulador/css/styles.css' %}?v=26">
 </head>
 <body>
 <div class="app" id="app">
@@ -66,6 +66,7 @@
               <button type="button" class="chip" data-escenario="mediana"><span data-icon="dotCircle" aria-hidden="true"></span> Día normal</button>
               <button type="button" class="chip" data-escenario="p90"><span data-icon="haze" aria-hidden="true"></span> Día cargado</button>
             </div>
+            <small class="ejemplos__nota">Son días reales de la ciudad. Incluso un día cargado suele quedar en nivel Aceptable.</small>
           </div>
           <p class="suave">Agrega un dato y escribe su valor. Entre más datos, más preciso.</p>
 
@@ -117,7 +118,7 @@
             <div class="escala" id="escala" aria-label="Escala de calidad del aire">
               <div class="escala__pista" role="img" aria-label="Escala de calidad; se resaltará al calcular el pronóstico">
                 <span class="escala__tramo" style="--nivel-color:#0ca30c"></span>
-                <span class="escala__tramo" style="--nivel-color:#f2b005"></span>
+                <span class="escala__tramo" style="--nivel-color:#fab219"></span>
                 <span class="escala__tramo" style="--nivel-color:#ec835a"></span>
                 <span class="escala__tramo" style="--nivel-color:#d03b3b"></span>
                 <span class="escala__tramo" style="--nivel-color:#7d3c98"></span>
@@ -224,7 +225,7 @@
 {{ config_front|json_script:"config-front" }}
 <script src="{% static 'simulador/js/icons.js' %}?v=3"></script>
 <script src="{% static 'simulador/js/charts.js' %}?v=7"></script>
-<script src="{% static 'simulador/js/app.js' %}?v=27"></script>
-<script src="{% static 'simulador/js/resultados.js' %}?v=3"></script>
+<script src="{% static 'simulador/js/app.js' %}?v=28"></script>
+<script src="{% static 'simulador/js/resultados.js' %}?v=4"></script>
 </body>
 </html>

@@ -189,7 +189,7 @@ class ServicioML:
         for v in VARIABLES_BASE:
             s = df[v]
             self.stats[v] = {
-                "min": float(s.min()), "max": float(s.max()),
+                "min": float(s.min()), "max": float(self.dias_train[v].max()),
                 "mediana": float(self.dias_train[v].median()),
                 "p10": float(s.quantile(.10)), "p90": float(s.quantile(.90)),
             }
@@ -408,14 +408,13 @@ class ServicioML:
             hoy, manana = None, None
         filas = [fila_desde_lecturas(completo, previo, m, d, manana, hoy)]
 
-        fuera = [cat.VARIABLES[v]["etiqueta"] for v, x in actual.items()
-                 if x > self.stats[v]["max"]]
-        for v, x in previo.items():
-            if x > self.stats[v]["max"] and cat.VARIABLES[v]["etiqueta"] not in fuera:
-                fuera.append(cat.VARIABLES[v]["etiqueta"])
+        fuera = [v for v, x in actual.items() if x > self.stats[v]["max"]]
+        fuera += [v for v, x in previo.items() if x > self.stats[v]["max"] and v not in fuera]
         if fuera:
-            avisos.append("Fuera del rango de entrenamiento: escribiste un valor más alto que "
-                "cualquiera registrado en Medellín, así que el resultado puede ser poco confiable.")
+            detalle = ", ".join(f"{cat.VARIABLES[v]['etiqueta']} (hasta {fmt(self.stats[v]['max'])} "
+                                f"{cat.VARIABLES[v]['unidad']})" for v in fuera)
+            avisos.append("Fuera del rango de entrenamiento: escribiste un valor más alto que los que "
+                          f"el modelo conoce: {detalle}. El resultado puede ser poco confiable.")
 
         
         # Valor de cada variable de clima de mañana que se muestra en la explicación
@@ -597,3 +596,4 @@ def reiniciar_servicio():
     global _servicio
     with _candado:
         _servicio = None
+        

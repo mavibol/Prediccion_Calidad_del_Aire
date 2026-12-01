@@ -45,7 +45,7 @@
   const CONFIG = JSON.parse($("#config-front").textContent);
   const PORID = Object.fromEntries(CATALOGO.map((v) => [v.id, v]));
   const CSRF = $('meta[name="csrf-token"]').content;
-  const COLOR_NIVEL = ["#0ca30c", "#f2b005", "#ec835a", "#d03b3b", "#7d3c98"];
+  const COLOR_NIVEL = ["#0ca30c", "#fab219", "#ec835a", "#d03b3b", "#7d3c98"];
 
   const estado = {
     filas: new Map(),      // id de variable a <li>
@@ -268,7 +268,7 @@
   // Una sola regla para el panel de datos y las tarjetas de factores
   function clasificar(ref, x) {
     if (ref.umbral_seguro != null && x > ref.umbral_seguro)
-      return { texto: "Por encima de lo saludable", frase: "está por encima de lo saludable", color: "var(--n3)", clase: "factor__salud--cuidado" };
+      return { texto: "Supera la guía de la OMS", frase: `supera el valor que recomienda la OMS (${fmt(ref.umbral_seguro, 0)} ${ref.unidad || "µg/m³"})`, color: "var(--n3)", clase: "factor__salud--cuidado" };
     if (x > ref.p90) return { texto: "Más alto de lo normal", frase: "está más alto de lo normal en Medellín", color: "var(--n1)", clase: "factor__salud--aceptable" };
     if (x < ref.p10) return { texto: "Más bajo de lo normal", frase: "está más bajo de lo normal en Medellín", color: "var(--n0)", clase: "factor__salud--muy-bajo" };
     return { texto: "Normal", frase: "está normal para Medellín", color: "var(--n0)", clase: "factor__salud--bueno" };
@@ -689,13 +689,13 @@
   function pintarSuma(d) {
     const s = { pm2_5: d.explicacion.pm2_5.simple, pm10: d.explicacion.pm10.simple };
     const aporte = (k, v) => (v === "calendario" ? Number(s[k].calendario) || 0 : Number(s[k].aportes?.[v]) || 0);
-    // Redondeo a centésimas que hace que las filas sumen exactamente el total mostrado
+    // Redondeo a décimas que hace que las filas sumen exactamente el total mostrado
     const cuadrar = (vals, total) => {
-      const c = vals.map((x) => Math.round(x * 100));
-      let dif = Math.round(total * 100) - c.reduce((a, b) => a + b, 0);
-      vals.map((x, i) => [x * 100 - c[i], i]).sort((a, b) => (dif > 0 ? b[0] - a[0] : a[0] - b[0]))
+      const c = vals.map((x) => Math.round(x * 10));
+      let dif = Math.round(total * 10) - c.reduce((a, b) => a + b, 0);
+      vals.map((x, i) => [x * 10 - c[i], i]).sort((a, b) => (dif > 0 ? b[0] - a[0] : a[0] - b[0]))
         .forEach(([, i]) => { if (dif) { c[i] += Math.sign(dif); dif -= Math.sign(dif); } });
-      return c.map((x) => x / 100);
+      return c.map((x) => x / 10);
     };
     const R = Object.fromEntries(["pm2_5", "pm10"].map((k) => [k, cuadrar(
       [Number(s[k].base), ...GRUPOS_SUMA.map((g) => g.variables.reduce((t, v) => t + aporte(k, v), 0))], s[k].prediccion)]));
@@ -707,7 +707,7 @@
       const ancho = Math.min(50, Math.abs(x) / max * 50);
       return `<td class="suma__celda suma__celda--${dir}">
           <span class="suma__barra" aria-hidden="true"><i style="width:${ancho}%"></i></span>
-          <b>${dir === "neutro" ? "" : x > 0 ? "+" : "−"}${fmt(Math.abs(x), 2)}</b>
+          <b>${dir === "neutro" ? "" : x > 0 ? "+" : "−"}${fmt(Math.abs(x), 1)}</b>
         </td>`;
     };
     $("#xai-suma").innerHTML = `<table class="suma__tabla">
@@ -715,15 +715,15 @@
         <thead><tr><th scope="col">En µg/m³</th><th scope="col">PM₂.₅</th><th scope="col">PM₁₀</th></tr></thead>
         <tbody>
           <tr class="suma__base"><th scope="row">Día típico en Medellín<small>Punto de partida del modelo</small></th>
-            <td><b>${fmt(s.pm2_5.base, 2)}</b></td><td><b>${fmt(s.pm10.base, 2)}</b></td></tr>
+            <td><b>${fmt(s.pm2_5.base, 1)}</b></td><td><b>${fmt(s.pm10.base, 1)}</b></td></tr>
           ${filas.map((f) => `<tr><th scope="row">${esc(f.nombre)}<small>${esc(f.detalle)}</small></th>
             ${celda(f.valores.pm2_5)}${celda(f.valores.pm10)}</tr>`).join("")}
         </tbody>
         <tfoot><tr><th scope="row">Pronóstico de mañana</th>
-          <td><b>${fmt(s.pm2_5.prediccion, 2)}</b> <small>µg/m³</small></td>
-          <td><b>${fmt(s.pm10.prediccion, 2)}</b> <small>µg/m³</small></td></tr></tfoot>
+          <td><b>${fmt(s.pm2_5.prediccion, 1)}</b> <small>µg/m³</small></td>
+          <td><b>${fmt(s.pm10.prediccion, 1)}</b> <small>µg/m³</small></td></tr></tfoot>
           </table>
-      <p class="suma__nota">Valores redondeados.</p>`;
+      <p class="suma__nota">Valores redondeados a un decimal; la suma da exactamente el pronóstico.</p>`;
   }
 
   const dialogoAyuda = $("#xai-dialogo");
